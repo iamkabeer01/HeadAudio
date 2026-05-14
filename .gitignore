@@ -1,0 +1,11 @@
+node_modules/
+
+# Local temp files
+.tmp-openai-check.mjs
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
