@@ -362,10 +362,6 @@
         throw new Error(`The ${provider === "gemini" ? "Gemini" : "OpenAI"} API key field contains console text, not an API key. Re-paste the actual key.`);
       }
 
-      if ( provider === "gemini" && !apiKey.startsWith("AIza") ) {
-        throw new Error("Gemini API keys usually start with 'AIza'. Re-paste the actual Gemini API key.");
-      }
-
       if ( provider === "openai" && !(apiKey.startsWith("sk-") || apiKey.startsWith("sk-proj-")) ) {
         throw new Error("OpenAI API keys usually start with 'sk-' or 'sk-proj-'. Re-paste the actual OpenAI API key.");
       }
