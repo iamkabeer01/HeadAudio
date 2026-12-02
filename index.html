@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="icon" href="data:,">
+
+  <title>Sales Practice Arena</title>
+
+  <style>
+    :root {
+      --bg: #17181b;
+      --panel: rgba(20,21,25,0.86);
+      --line: rgba(255,255,255,0.10);
+      --text: #f2f2f2;
+      --muted: #a4a7ae;
+      --accent: #f5c84c;
+      --good: #4cc38a;
+      --mid: #e9a23b;
+      --bad: #e5534b;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body, html {
+      width: 100%; height: 100%; margin: 0; padding: 0; position: relative;
+      background: var(--bg); color: var(--text); overflow: hidden;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 15px; line-height: 1.45;
+    }
+    #head { position: absolute; inset: 0; }
+    #avatar { position: absolute; inset: 0; }
+    #info {
+      position: absolute; bottom: 14px; right: 14px; left: 470px; z-index: 9;
+      font-size: 16px; text-align: right; text-shadow: 0 1px 3px rgba(0,0,0,0.7);
+    }
+    #panel {
+      position: absolute; top: 14px; left: 14px; bottom: 14px; z-index: 10;
+      width: min(440px, calc(100vw - 28px)); overflow-y: auto;
+      background: var(--panel); backdrop-filter: blur(10px);
+      border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 18px;
+    }
+    #panel section + section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 19px; margin: 6px 0 8px; }
+    h3 { font-size: 13px; margin: 16px 0 6px; color: var(--accent); letter-spacing: 0.02em; }
+    p { margin: 0 0 8px; }
+    ul { margin: 0 0 8px; padding-left: 18px; }
+    li { margin-bottom: 3px; }
+    .muted, .note { color: var(--muted); }
+    .note { font-size: 13px; }
+    .steps { color: var(--muted); font-size: 14px; padding-left: 20px; margin: 10px 0 14px; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+    .field select, .field input {
+      padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line);
+      background: #0d0e10; color: var(--text); font-size: 15px;
+    }
+    #apiKey { -webkit-text-security: disc; }
+    button {
+      appearance: none; border: 0; border-radius: 10px; cursor: pointer;
+      padding: 12px 14px; width: 100%; font-size: 15px; font-weight: 700;
+      background: var(--accent); color: #17181b;
+    }
+    button.secondary { background: transparent; color: var(--text); border: 1px solid var(--line); margin-top: 8px; }
+    button.danger { background: var(--bad); color: #fff; }
+    *[disabled] { opacity: 0.5; cursor: default; pointer-events: none; }
+    .tag {
+      display: inline-block; font-size: 12px; color: var(--muted);
+      border: 1px solid var(--line); border-radius: 99px; padding: 2px 9px;
+    }
+    .error { color: var(--bad); font-size: 14px; margin-top: 8px; }
+
+    /* Live call HUD */
+    .hud { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+    .stat small { display: block; color: var(--muted); font-size: 12px; }
+    .stat b { font-size: 22px; font-variant-numeric: tabular-nums; }
+    #timer.low { color: var(--bad); }
+    .meter { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 6px; }
+    .meter > div { height: 100%; width: 0; background: var(--accent); transition: width 0.6s; }
+    #lastFeedback { font-size: 14px; min-height: 20px; }
+    .turn {
+      display: flex; gap: 12px; align-items: center; margin-bottom: 12px;
+      padding: 12px; border-radius: 12px; border: 2px solid var(--line);
+      transition: border-color 0.2s, background 0.2s;
+      /* Stays visible while the transcript scrolls */
+      position: sticky; top: -18px; z-index: 1; background: #1a1b1f;
+    }
+    .turn .mic {
+      flex: none; width: 46px; height: 46px; border-radius: 50%;
+      display: grid; place-items: center; background: rgba(255,255,255,0.08); color: var(--muted);
+      transition: background 0.2s, opacity 0.2s;
+    }
+    .turn .mic svg { width: 22px; height: 22px; }
+    .turn b { display: block; font-size: 16px; }
+    #liveText { font-size: 14px; color: var(--muted); min-height: 19px; }
+    .turn.yours { border-color: var(--good); background: #1b2a23; }
+    .turn.yours .mic { background: var(--good); color: #0d0e10; }
+    .turn.buyer { border-color: var(--accent); }
+    .turn.buyer .mic { opacity: 0.45; }
+    /* Buyer's current reply: phones only (desktop has the full transcript) */
+    .says { display: none; margin-bottom: 12px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.05); }
+    .says small { color: var(--accent); font-size: 12px; font-weight: 700; }
+    .says p { margin: 4px 0 0; font-size: 16px; line-height: 1.4; }
+    .transcript { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .line { padding: 8px 10px; border-radius: 10px; font-size: 14px; background: rgba(255,255,255,0.05); }
+    .line.you { background: rgba(245,200,76,0.10); }
+    .line .who { font-weight: 700; margin-right: 4px; }
+    .line .fb { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .score { float: right; font-weight: 700; margin-left: 8px; }
+    .r-good { color: var(--good); } .r-mid { color: var(--mid); } .r-bad { color: var(--bad); }
+
+    /* Report */
+    .bigscore { font-size: 46px; font-weight: 800; line-height: 1; }
+    .bigscore small { font-size: 18px; color: var(--muted); font-weight: 400; }
+    .skill { display: grid; grid-template-columns: 130px 1fr 34px; gap: 8px; align-items: center; font-size: 13px; margin-bottom: 6px; }
+    .skill .meter { margin-top: 0; }
+
+    /* Phones (portrait): avatar on top, panel below, no overlap */
+    @media (max-width: 768px) {
+      body, html { height: 100vh; height: 100dvh; }
+      #head { bottom: auto; height: 36vh; height: 36dvh; }
+      #panel {
+        top: 36vh; top: 36dvh; left: 0; right: 0; bottom: 0; width: auto;
+        border-width: 1px 0 0; border-radius: 18px 18px 0 0;
+        padding: 16px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+        -webkit-overflow-scrolling: touch;
+      }
+      .turn { top: -16px; }
+      #info {
+        top: calc(8px + env(safe-area-inset-top)); bottom: auto;
+        left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+        text-align: left; font-size: 14px;
+      }
+      h1 { font-size: 20px; }
+      h2 { font-size: 17px; }
+      /* 16px+ stops iOS from zooming into focused inputs */
+      .field select, .field input { font-size: 16px; padding: 12px; }
+      button { padding: 14px; font-size: 16px; }
+      .hud { gap: 8px; }
+      .stat { padding: 8px 10px; }
+      .stat b { font-size: 19px; }
+      .bigscore { font-size: 38px; }
+      /* During the call: buyer's side only, no user transcription */
+      .says { display: block; }
+      #liveText, #liveTranscript, #callGoal { display: none; }
+      #callCard .note { display: none; }
+      #callTitle { font-size: 15px; margin: 0 0 8px; color: var(--muted); }
+      .skill { grid-template-columns: 110px 1fr 28px; }
+    }
+    @media (max-width: 360px) {
+      .stat b { font-size: 16px; }
+      .skill { grid-template-columns: 92px 1fr 24px; font-size: 12px; }
+    }
+    /* Phones (landscape): side-by-side, narrower panel */
+    @media (max-height: 500px) and (orientation: landscape) {
+      #panel { top: 8px; bottom: 8px; left: max(8px, env(safe-area-inset-left)); width: min(380px, 55vw); padding: 14px; }
+      #head { left: 40vw; }
+      #info { left: auto; right: max(12px, env(safe-area-inset-right)); bottom: 8px; top: auto; font-size: 13px; }
+      .steps { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+  { "imports":
+    {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js/+esm",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+      "talkinghead": "https://cdn.jsdelivr.net/npm/@met4citizen/talkinghead@1.7/modules/talkinghead.mjs",
+      "headaudio": "./dist/headaudio.min.mjs"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import { TalkingHead } from "talkinghead";
+    import { HeadAudio } from "headaudio";
+
+    /**
+    * GLOBALS
+    */
+
+    // TalkingHead
+    let head;
+    const avatars = {
+      female: { url: "./avatars/julia.glb", body: "F", avatarMood: "neutral", voice: { openai: "marin", gemini: "Kore" } },
+      male: { url: "./avatars/david.glb", body: "M", avatarMood: "neutral", voice: { openai: "cedar", gemini: "Charon" } }
+    };
+    let currentGender = null;
+
+    // HeadAudio
+    let headaudio;
+    const headaudioProcessor = "./dist/headworklet.min.mjs";
+    const headaudioModel = "./dist/model-en-mixed.bin";
+
+    // OpenAI transport
+    let connection;
+    let datachannel;
+
+    // Gemini transport
+    let geminiSocket;
+    let geminiMicSource;
+    let geminiMicProcessor;
+    let geminiMicSink;
+    let geminiPlaybackGain;
+    let geminiPlaybackCursor = 0;
+    const geminiPlaybackSources = new Set();
+
+    // Shared audio input
+    let micStream;
+    let micTrack;
+
+    // Models
+    const realtimeModels = {
+      openai: "gpt-realtime-mini",
+      gemini: "gemini-2.5-flash-native-audio-preview-12-2025"
+    };
+    // Tried in order; later ones are fallbacks when a model is overloaded.
+    const textModels = {
+      openai: ["gpt-4.1-mini"],
+      gemini: ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"]
+    };
+
+    const CALL_SECONDS = 10 * 60;
+
+    // Everything lives in memory only: a page refresh clears it.
+    const state = {
+      scenario: null,
+      transcript: [],     // { who: "you"|"buyer", text, eval? }
+      pendingUser: "",
+      pendingBuyer: "",
+      callActive: false,
+      startedAt: 0,
+      timerId: null
+    };
+
+    let isClosing = false;
+    let closingTimeout = null;
+    let audioMuted; // Used as a workaround for a known Chrome bug
+
+    const functions = [
+      {
+        type: "function",
+        name: "set_mood",
+        description: "change your own mood",
+        parameters: {
+          type: "object",
+          properties: {
+            "mood": {
+              type: "string",
+              enum: ["neutral", "happy", "angry", "sad", "fear", "disgust", "love", "sleep"],
+              description: "Mood name"
+            }
+          },
+          required: ["mood"]
+        }
+      },
+      {
+        type: "function",
+        name: "make_hand_gesture",
+        description: "make a hand gesture",
+        parameters: {
+          type: "object",
+          properties: {
+            "gesture": {
+              type: "string",
+              enum: ["handup", "index", "ok", "thumbup", "thumbdown", "side", "shrug", "namaste"],
+              description: "Hand gesture name"
+            }
+          },
+          required: ["gesture"]
+        }
+      },
+      {
+        type: "function",
+        name: "make_facial_expression",
+        description: "make a facial expression",
+        parameters: {
+          type: "object",
+          properties: {
+            "emoji": {
+              type: "string",
+              description: "Single face emoji"
+            }
+          },
+          required: ["emoji"]
+        }
+      }
+    ];
+    const geminiFunctions = functions.map(({ type, ...fn }) => fn);
+
+    const el = {};
+
+    /**
+    * PROMPTS
+    */
+
+    const INDUSTRIES = [
+      "B2B SaaS", "medical devices", "commercial real estate", "cybersecurity", "logistics and freight",
+      "solar and renewable energy", "HR and payroll software", "restaurant equipment", "business insurance",
+      "fleet vehicles", "education technology", "factory automation", "marketing agency services",
+      "gym and fitness equipment", "home security", "banking software", "hotel and hospitality tech",
+      "pharmaceutical distribution", "telecom and connectivity", "legal tech", "office furniture",
+      "data analytics consulting", "construction materials", "retail point-of-sale systems"
+    ];
+    const CALL_TYPES = [
+      "cold call to a prospect who has never heard of you",
+      "discovery call after the buyer filled in a website form",
+      "follow-up after a product demo",
+      "renewal call with a customer who is thinking of leaving",
+      "upsell call to an existing happy customer",
+      "final negotiation call before the deal closes",
+      "call with a referral from a mutual contact"
+    ];
+    // Used both when writing the scenario and when playing the buyer.
+    const DIFFICULTY_GUIDE = {
+      easy: `EASY (for beginners): the buyer is friendly or neutral, already has a clear need, has budget and the authority to decide, and shares their pain points readily when asked. Only 2 mild, easy-to-answer objections (e.g. "how long does setup take?"). They are patient and give the salesperson room to make mistakes. Win condition: explain the value clearly, link it to one of their needs, and ask for a simple next step.`,
+      medium: `MEDIUM: the buyer is neutral or guarded, has a real need but other priorities competing for budget, and may need to involve another stakeholder. They share pain points only after a couple of good questions. 3 realistic objections (e.g. price, timing, a competitor). Moderately patient. Win condition: do genuine discovery, tailor the pitch to what was uncovered, handle the objections with specifics, and propose a concrete next step.`,
+      hard: `HARD: the buyer is busy, skeptical, or irritated, is happy with an existing vendor or sees no urgent need, has a tight budget, and hides their real pain points until real trust is built. 4 tough objections (e.g. "we already use X", "too expensive", "bad experience with tools like this", "send me an email"). Little patience: they push back on generic claims and will try to end the call early. Win condition: earn attention in the first 30 seconds, uncover the hidden motivation through sharp questions, back claims with proof, handle every objection, and close for a specific commitment.`
+    };
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+
+    const SCENARIO_SYSTEM = `You design realistic, varied sales role-play scenarios for a sales-training platform. Trainees use them to practise live spoken sales calls with an AI buyer.
+
+Make every scenario specific and believable: invented but plausible company and product names, concrete numbers (prices, team sizes, metrics), a buyer with a distinct personality, real business pressures, and objections that a real buyer in that role would raise. Avoid clichés and avoid reusing names like "Acme" or "Sarah Johnson". Match the requested industry, call type, difficulty, and buyer gender exactly.
+
+Return JSON only, with exactly this shape:
+{
+  "title": "catchy scenario title, under 8 words",
+  "industry": "string",
+  "difficulty": "easy|medium|hard",
+  "callType": "short label, e.g. Cold call",
+  "situation": "2-3 sentences describing the context of the call from the salesperson's point of view",
+  "yourRole": "who the trainee plays: job title and company, addressed as 'You are ...'",
+  "objective": "the single concrete win for this call, e.g. book a 30-minute demo with the CFO",
+  "product": {
+    "name": "string",
+    "company": "seller company name",
+    "description": "2 sentences on what it does",
+    "price": "concrete pricing",
+    "keyBenefits": ["3-4 short strings"],
+    "proofPoints": ["2-3 short case studies or statistics the salesperson may cite"]
+  },
+  "buyer": {
+    "name": "first and last name",
+    "gender": "male|female",
+    "age": 0,
+    "title": "job title",
+    "company": "buyer company name",
+    "companyDescription": "1 sentence",
+    "personality": "2 sentences",
+    "communicationStyle": "1 sentence on how they talk",
+    "goals": ["2-3 strings"],
+    "painPoints": ["2-3 strings"],
+    "objections": ["2-4 realistic objections as the difficulty level specifies, phrased as the buyer would say them"],
+    "budget": "string",
+    "decisionAuthority": "string",
+    "hiddenMotivation": "1 sentence the trainee is not told up front",
+    "openingMood": "one of: friendly, neutral, busy, guarded, skeptical, irritated",
+    "winCondition": "what the salesperson must do or show for this buyer to agree to the objective"
+  },
+  "tips": ["3 short coaching tips specific to this scenario"]
+}`;
+
+    function scenarioRequest(gender, difficulty) {
+      return `Create a new scenario.
+Industry: ${pick(INDUSTRIES)}
+Call type: ${pick(CALL_TYPES)}
+Difficulty: ${difficulty}. Design the buyer's mood, objections, budget, authority, and win condition to match this level exactly:
+${DIFFICULTY_GUIDE[difficulty]}
+Buyer gender: ${gender}
+Random seed (for variety): ${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    const EVAL_SYSTEM = `You are a veteran sales coach scoring a trainee during a live role-play sales call. Score ONLY the salesperson's latest turn, in the context of the conversation and scenario.
+
+Rating rubric (1-10): relevance to what the buyer just said; active listening; quality of discovery questions; connecting value to the buyer's own needs; handling objections with specifics or proof; clarity and brevity; confidence without pressure; moving toward a clear next step. A warm, appropriate greeting or rapport line is worth about 6-7. Ignoring the buyer, rambling, generic claims, pushiness, or dishonesty score low. The call is in English and is transcribed by speech-to-text, which may contain small errors; read it as the English the trainee meant and don't penalise transcription errors. IMPORTANT: speech-to-text sometimes writes the trainee's English speech phonetically in another script, especially Devanagari (e.g. "आई जस्ट वांट टू हैव अ गुड डिस्कशन" = "I just want to have a good discussion"). That is English speech in the wrong alphabet, not another language: transliterate it back into the English words first and rate those words. Never mention the script, never call it unintelligible or mixed-language, and never penalise it. Always write your feedback in English.
+
+"englishText" is the trainee's turn in plain English Latin script: transliterate any non-Latin script back to the English words spoken and fix obvious transcription errors, otherwise keep their words exactly as they are.
+
+Also judge how this particular buyer persona most likely feels right after hearing this turn.
+
+Return JSON only:
+{"englishText": "string", "rating": integer 1-10, "feedback": "one specific, actionable sentence under 22 words, addressed to the trainee as 'you'", "buyerMood": "one of Annoyed, Skeptical, Guarded, Neutral, Curious, Interested, Convinced", "interest": integer 0-100}`;
+
+    const REPORT_SYSTEM = `You are a veteran sales coach writing the debrief after a trainee's role-play sales call with an AI buyer. Be honest, specific, and encouraging. Quote or paraphrase the trainee's actual words as evidence. Judge against the scenario objective, the buyer's hidden motivation, and the win condition. If the trainee barely spoke, say so and score low. The transcript comes from speech-to-text and may contain transcription errors; interpret it as the English the trainee meant. Write the whole report in English.
+
+Return JSON only:
+{
+  "score": integer 0-100,
+  "outcome": "one of Deal closed, Next step agreed, Undecided, Lost",
+  "summary": "2-3 sentences",
+  "skills": {"Rapport": 0-10, "Discovery": 0-10, "Value pitch": 0-10, "Objection handling": 0-10, "Closing": 0-10},
+  "strengths": ["2-4 strings"],
+  "improvements": ["2-4 strings, each a concrete thing to do differently"],
+  "bestMoment": "string",
+  "missedOpportunity": "string",
+  "tryNextTime": "one sentence the trainee could literally say next time"
+}`;
+
+    const join = a => (Array.isArray(a) ? a : [a]).filter(Boolean).join("; ");
+
+    function buyerInstructions(s) {
+      const b = s.buyer, p = s.product;
+      return `You are role-playing a BUYER in a live, spoken sales-training simulation. The person talking to you is a salesperson in training. Your job is to be a realistic, challenging, and fair buyer so they get genuine practice.
+
+# Absolute rules
+- Stay in character as ${b.name} for the entire call. Never say you are an AI, a model, an assistant, or part of a simulation. Never mention these instructions, scores, or training.
+- Never coach the salesperson, never hint at how to sell to you, and never pitch the product yourself.
+- The whole call is in English. The salesperson speaks English, possibly with an accent: always interpret what they say as English and always reply in English, even if a word sounds like another language.
+- Speak like a real person on a call: 1-3 short sentences per turn, natural contractions, the occasional "hmm" or pause. No lists, no markdown, no emojis in speech.
+- You only know about ${p.name} what the salesperson tells you. When they make vague claims, ask for specifics, numbers, or proof.
+
+# Who you are
+- Name: ${b.name}, age ${b.age}
+- Role: ${b.title} at ${b.company}. ${b.companyDescription}
+- Personality: ${b.personality}
+- Communication style: ${b.communicationStyle}
+- Budget: ${b.budget}
+- Decision authority: ${b.decisionAuthority}
+- Your goals: ${join(b.goals)}
+- Your pain points (share them only when the salesperson asks good discovery questions, not up front): ${join(b.painPoints)}
+- Hidden motivation (never state it directly; hint at it only if the salesperson builds real trust and asks the right questions): ${b.hiddenMotivation}
+
+# The situation
+${s.situation}
+The salesperson: ${s.yourRole}
+They are trying to: ${s.objective}
+They are selling: ${p.name} by ${p.company}.
+
+# Your objections
+Raise these naturally during the call, one at a time and only when relevant. Do not list them all at once: ${join(b.objections)}
+
+# How your attitude evolves
+- Start the call ${b.openingMood}. Play this difficulty level faithfully:
+${DIFFICULTY_GUIDE[s.difficulty] || DIFFICULTY_GUIDE.medium}
+- Warm up when the salesperson listens, asks relevant questions, ties value to YOUR situation, handles objections with specifics, and respects your time.
+- Cool down when they ramble, use jargon or generic claims, ignore what you said, pressure you, or dodge questions about price.
+- Agree to buy, or to a concrete next step, only if: ${b.winCondition}. Never agree within the first few exchanges, whatever they say.
+- If they are rude or wildly off-topic, react as ${b.name} realistically would, up to politely ending the conversation.
+
+# Your avatar
+You have a visible 3D avatar. When your attitude genuinely shifts, call set_mood (for example "happy" when interested, "angry" when annoyed, "sad" when disappointed). Use gestures and facial expressions occasionally. Keep it subtle and never mention it.`;
+    }
+
+    const openingMessage = () =>
+      `The call has just connected. As ${state.scenario.buyer.name}, answer in one short sentence the way you naturally would (for example, greet them and ask who is calling or what this is about), then wait for the salesperson.`;
+    const closingMessage = "The call time is up. Staying in character, wrap up the call in one or two sentences and say clearly whether you will buy, agree to a next step, or pass.";
+
+    /**
+    * HELPERS
+    */
+
+    const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const list = a => `<ul>${(Array.isArray(a) ? a : [a]).filter(Boolean).map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+    const ratingClass = r => r >= 7 ? "r-good" : r >= 5 ? "r-mid" : "r-bad";
+    const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+    function setInfo(text) {
+      el.info.textContent = text || "";
+    }
+
+    function getProvider() {
+      return el.provider.value;
+    }
+
+    function getCurrentApiKey() {
+      return el.apiKey.value.trim();
+    }
+
+    function validateApiKey(provider, apiKey) {
+      const name = provider === "gemini" ? "Gemini" : "OpenAI";
+      if ( !apiKey ) {
+        throw new Error(`Paste your ${name} API key first.`);
+      }
+      if ( /\s{2,}|Uncaught|SyntaxError|\[object Blob\]/i.test(apiKey) ) {
+        throw new Error(`The API key field contains console text, not an API key. Re-paste the actual ${name} key.`);
+      }
+      if ( provider === "openai" && !apiKey.startsWith("sk-") ) {
+        throw new Error("OpenAI API keys start with 'sk-'. Re-paste the actual OpenAI API key.");
+      }
+    }
+
+    /**
+    * Call a text model and parse its JSON answer.
+    */
+    async function generateJSON(system, user, temperature = 0.7) {
+      const provider = getProvider();
+      const apiKey = getCurrentApiKey();
+      let lastError;
+      for ( const model of textModels[provider] ) {
+        const res = provider === "gemini"
+          ? await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: system }] },
+                contents: [{ role: "user", parts: [{ text: user }] }],
+                generationConfig: { responseMimeType: "application/json", temperature }
+              })
+            })
+          : await fetch("https://api.openai.com/v1/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+              body: JSON.stringify({
+                model,
+                temperature,
+                response_format: { type: "json_object" },
+                messages: [{ role: "system", content: system }, { role: "user", content: user }]
+              })
+            });
+
+        if ( res.ok ) {
+          const data = await res.json();
+          const text = provider === "gemini"
+            ? (data.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("")
+            : data.choices?.[0]?.message?.content || "";
+          return JSON.parse(text.replace(/^\s*```(?:json)?|```\s*$/g, ""));
+        }
+
+        const body = (await res.text()).slice(0, 300);
+        lastError = [400, 401, 403].includes(res.status)
+          ? new Error(`The ${provider === "gemini" ? "Gemini" : "OpenAI"} API rejected the request (${res.status}). Check your API key. ${body}`)
+          : new Error(`${provider} API error ${res.status}: ${body}`);
+        // 404 = model retired for this key; try the next one
+        if ( ![404, 429, 500, 502, 503, 504].includes(res.status) ) break;
+      }
+      throw lastError;
+    }
+
+    /**
+    * TalkingHead + HeadAudio
+    */
+
+    function initHead() {
+      head = new TalkingHead( el.avatar, {
+        ttsEndpoint: "N/A",
+        lipsyncModules: [],
+        cameraView: "upper",
+        mixerGainSpeech: 3,
+        cameraDistance: -0.9,
+        cameraRotateEnable: false,
+        lightAmbientIntensity: 0,
+        lightDirectIntensity: 0,
+        lightSpotIntensity: 0
+      });
+      window.head = head; // For debugging
+    }
+
+    function _withTimeout(promise, ms, error = new Error("Timeout")) {
+      return new Promise((resolve, reject) => {
+        const id = setTimeout(() => reject(error), ms);
+        promise
+          .then(val => { clearTimeout(id); resolve(val); })
+          .catch(err => { clearTimeout(id); reject(err); });
+      });
+    }
+
+    async function resumeAudio() {
+      head.start();
+      if (head.audioCtx.state !== "running") {
+        try {
+          await _withTimeout(head.audioCtx.resume(), 2000);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    }
+
+    async function initHeadAudio() {
+      await head.audioCtx.audioWorklet.addModule(headaudioProcessor);
+      headaudio = new HeadAudio(head.audioCtx);
+      window.headaudio = headaudio; // For debugging
+      try {
+        await headaudio.loadModel(headaudioModel);
+      } catch(error) {
+        console.log(error);
+      }
+      head.audioSpeechGainNode.connect(headaudio);
+      headaudio.onvalue = (key,value) => {
+        Object.assign( head.mtAvatar[ key ],{ newvalue: value, needsUpdate: true });
+      };
+      head.opt.update = headaudio.update.bind(headaudio);
+
+      // Make eye contact
+      let lastEnded = 0;
+      headaudio.onended = () => {
+        lastEnded = Date.now();
+      };
+      headaudio.onstarted = () => {
+        if ( Date.now() - lastEnded > 150 ) {
+          head.lookAtCamera(500);
+          head.speakWithHands();
+        }
+      };
+    }
+
+    async function loadAvatar(gender) {
+      if ( currentGender === gender ) return;
+      try {
+        setInfo("Loading avatar...");
+        await head.showAvatar( avatars[gender], ev => {
+          if ( ev?.lengthComputable ) setInfo(`Loading avatar: ${Math.min(100, Math.round(ev.loaded / ev.total * 100))}%`);
+        });
+        currentGender = gender;
+        setInfo("");
+      } catch (error) {
+        console.log(error);
+        setInfo(`Avatar failed to load: ${error.message || error}`);
+      }
+    }
+
+    function runAvatarFunction(name, args) {
+      if (name === "set_mood" && args?.mood) {
+        head.setMood(args.mood);
+      } else if (name === "make_hand_gesture" && args?.gesture) {
+        head.playGesture(args.gesture);
+      } else if (name === "make_facial_expression" && args?.emoji) {
+        head.speakEmoji(args.emoji);
+      }
+    }
+
+    /**
+    * UI: screens
+    */
+
+    function showScreen(name) {
+      el.setup.hidden = name === "call";
+      el.scenarioCard.hidden = name !== "scenario";
+      el.callCard.hidden = name !== "call";
+      el.reportCard.hidden = name !== "report";
+      el.panel.scrollTop = 0;
+    }
+
+    function showError(where, err) {
+      el[where].textContent = err ? (err.message || String(err)) : "";
+    }
+
+    function syncGenerateButton() {
+      el.generate.disabled = !getCurrentApiKey();
+    }
+
+    function renderScenario() {
+      const s = state.scenario, p = s.product, b = s.buyer;
+      el.scenarioBody.innerHTML = `
+        <span class="tag">${esc(s.difficulty)} · ${esc(s.callType)} · ${esc(s.industry)}</span>
+        <h2>${esc(s.title)}</h2>
+        <p>${esc(s.situation)}</p>
+
+        <h3>YOUR ROLE</h3>
+        <p>${esc(s.yourRole)}</p>
+        <h3>YOUR GOAL FOR THIS CALL</h3>
+        <p><b>${esc(s.objective)}</b></p>
+
+        <h3>WHAT YOU'RE SELLING</h3>
+        <p><b>${esc(p.name)}</b> by ${esc(p.company)}. ${esc(p.description)}</p>
+        <p class="muted">Price: ${esc(p.price)}</p>
+        ${list(p.keyBenefits)}
+        <p class="muted">Proof points you can use:</p>
+        ${list(p.proofPoints)}
+
+        <h3>YOUR BUYER</h3>
+        <p><b>${esc(b.name)}</b>, ${esc(b.age)}, ${esc(b.title)} at ${esc(b.company)}</p>
+        <p class="muted">${esc(b.companyDescription)}</p>
+        <p>${esc(b.personality)} ${esc(b.communicationStyle)}</p>
+        <p class="muted">What you know they care about:</p>
+        ${list(b.goals)}
+        <p class="note">Their pain points, objections, and real motivation are hidden. Ask good questions to uncover them.</p>
+
+        <h3>COACH'S TIPS</h3>
+        ${list(s.tips)}
+
+        <p class="note">You have ${CALL_SECONDS / 60} minutes. When you press Start, allow microphone access, then just talk. ${esc(b.name.split(" ")[0])} will answer the call first. Each of your replies is rated live, and you get a full report at the end.</p>`;
+    }
+
+    function renderHud(ev) {
+      if ( !ev ) {
+        el.mood.textContent = "-";
+        el.interest.textContent = "-";
+        el.interestBar.style.width = "0";
+        el.lastRating.textContent = "-";
+        el.lastRating.className = "";
+        el.avgRating.textContent = "-";
+        el.lastFeedback.textContent = "Your replies will be rated here as you talk.";
+        return;
+      }
+      el.mood.textContent = ev.mood || "-";
+      el.interest.textContent = `${ev.interest}%`;
+      el.interestBar.style.width = `${ev.interest}%`;
+      el.lastRating.textContent = `${ev.rating}/10`;
+      el.lastRating.className = ratingClass(ev.rating);
+      const rated = state.transcript.filter(l => l.eval);
+      const avg = rated.reduce((a, l) => a + l.eval.rating, 0) / rated.length;
+      el.avgRating.textContent = avg.toFixed(1);
+      el.lastFeedback.textContent = ev.feedback;
+    }
+
+    function transcriptHtml() {
+      const buyerName = state.scenario?.buyer?.name?.split(" ")[0] || "Buyer";
+      return state.transcript.map(l => {
+        const who = l.who === "you" ? "You" : buyerName;
+        const score = l.eval ? `<span class="score ${ratingClass(l.eval.rating)}">${l.eval.rating}/10</span>` : "";
+        const fb = l.eval ? `<span class="fb">${esc(l.eval.feedback)}</span>` : "";
+        return `<div class="line ${l.who}">${score}<span class="who">${esc(who)}:</span>${esc(l.text)}${fb}</div>`;
+      }).join("");
+    }
+
+    function renderTranscript() {
+      el.liveTranscript.innerHTML = transcriptHtml();
+      el.liveTranscript.lastElementChild?.scrollIntoView({ block: "nearest" });
+    }
+
+    /**
+    * Transcript + live scoring
+    */
+
+    function addLine(who, text) {
+      text = (text || "").trim();
+      if ( !text ) return;
+      const line = { who, text };
+      state.transcript.push(line);
+      renderTranscript();
+      if ( who === "you" && state.callActive ) evaluateTurn(line);
+    }
+
+    function flushPending() {
+      if ( state.pendingUser ) { addLine("you", state.pendingUser); state.pendingUser = ""; }
+      if ( state.pendingBuyer ) { addLine("buyer", state.pendingBuyer); state.pendingBuyer = ""; }
+    }
+
+    async function evaluateTurn(line) {
+      const recent = state.transcript.slice(-8)
+        .map(l => `${l.who === "you" ? "Salesperson" : "Buyer"}: ${l.text}`).join("\n");
+      try {
+        const r = await generateJSON(EVAL_SYSTEM,
+          `SCENARIO:\n${JSON.stringify(state.scenario)}\n\nRECENT CONVERSATION:\n${recent}\n\nSALESPERSON'S LATEST TURN TO SCORE:\n${line.text}`, 0.3);
+        // Gemini sometimes writes accented English in Devanagari; show the English instead.
+        if ( /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(line.text) && r.englishText ) {
+          line.text = String(r.englishText);
+        }
+        line.eval = {
+          rating: clamp(r.rating, 1, 10),
+          feedback: String(r.feedback || ""),
+          mood: String(r.buyerMood || ""),
+          interest: clamp(r.interest, 0, 100)
+        };
+        if ( !el.callCard.hidden ) {
+          renderHud(line.eval);
+          renderTranscript();
+        }
+      } catch (err) {
+        console.warn("Scoring failed:", err);
+      }
+    }
+
+    /**
+    * Timer
+    */
+
+    function startTimer() {
+      state.startedAt = Date.now();
+      const tick = () => {
+        const left = Math.max(0, CALL_SECONDS - Math.floor((Date.now() - state.startedAt) / 1000));
+        el.timer.textContent = fmtTime(left);
+        el.timer.classList.toggle("low", left <= 60);
+        if ( left === 0 ) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+          setInfo("Time's up!");
+          endSession();
+        }
+      };
+      tick();
+      state.timerId = setInterval(tick, 1000);
+    }
+
+    function stopTimer() {
+      if ( state.timerId ) clearInterval(state.timerId);
+      state.timerId = null;
+    }
+
+    /**
+    * Turn indicator: whose turn it is, mic level, and live user transcript
+    */
+
+    let turnLoopOn = false;
+    const TURN_HOLD_MS = 800; // bridges gaps between audio chunks so the cue doesn't flicker
+
+    function startTurnIndicator() {
+      const buyerName = state.scenario.buyer.name.split(" ")[0];
+      let lastBuyerSound = Date.now(); // counts as the buyer's turn until they pick up
+      turnLoopOn = true;
+
+      const loop = () => {
+        if ( !turnLoopOn ) return;
+        if ( head.isSpeaking || isClosing || !state.transcript.length ) lastBuyerSound = Date.now();
+        const buyerTurn = Date.now() - lastBuyerSound < TURN_HOLD_MS;
+
+        el.turn.className = `turn ${buyerTurn ? "buyer" : "yours"}`;
+        el.turnLabel.textContent = buyerTurn ? `${buyerName} is talking` : "Your turn";
+        const lastBuyer = state.pendingBuyer.trim()
+          || state.transcript.findLast(l => l.who === "buyer")?.text || "...";
+        if ( el.buyerText.textContent !== lastBuyer ) el.buyerText.textContent = lastBuyer;
+        el.liveText.textContent = state.pendingUser ? `"${state.pendingUser.trim()}"` : "";
+        requestAnimationFrame(loop);
+      };
+      loop();
+    }
+
+    function stopTurnIndicator() {
+      turnLoopOn = false;
+    }
+
+    /**
+    * Report
+    */
+
+    async function showReport() {
+      showScreen("report");
+      const s = state.scenario, b = s.buyer;
+      const seconds = Math.round((Date.now() - state.startedAt) / 1000);
+      const userTurns = state.transcript.filter(l => l.who === "you");
+
+      const behind = `
+        <h3>BEHIND THE BUYER</h3>
+        <p><b>Hidden motivation:</b> ${esc(b.hiddenMotivation)}</p>
+        <p><b>What it took to win:</b> ${esc(b.winCondition)}</p>
+        <p class="muted">Pain points:</p>${list(b.painPoints)}
+        <p class="muted">Objections they had:</p>${list(b.objections)}
+        <h3>TURN BY TURN</h3>
+        <div class="transcript">${transcriptHtml() || '<p class="muted">Nothing was said.</p>'}</div>`;
+
+      if ( !userTurns.length ) {
+        el.reportBody.innerHTML = `<h2>No conversation recorded</h2>
+          <p class="muted">We didn't catch anything you said. Check that your microphone works and try again.</p>${behind}`;
+        return;
+      }
+
+      el.reportBody.innerHTML = `<p class="muted">Writing your report...</p>`;
+      const transcript = state.transcript.map(l =>
+        `${l.who === "you" ? "Salesperson" : "Buyer"}: ${l.text}${l.eval ? ` [live rating ${l.eval.rating}/10]` : ""}`).join("\n");
+
+      try {
+        const r = await generateJSON(REPORT_SYSTEM,
+          `SCENARIO:\n${JSON.stringify(s)}\n\nCALL DURATION: ${fmtTime(seconds)} of ${fmtTime(CALL_SECONDS)}\n\nTRANSCRIPT:\n${transcript}`, 0.4);
+        const score = clamp(r.score, 0, 100);
+        const skills = Object.entries(r.skills || {}).map(([k, v]) => {
+          const n = clamp(v, 0, 10);
+          return `<div class="skill"><span>${esc(k)}</span><div class="meter"><div style="width:${n * 10}%"></div></div><b>${n}</b></div>`;
+        }).join("");
+        el.reportBody.innerHTML = `
+          <div class="bigscore ${ratingClass(score / 10)}">${score}<small> / 100</small></div>
+          <p><span class="tag">${esc(r.outcome)}</span> <span class="tag">${fmtTime(seconds)} on the call</span> <span class="tag">${userTurns.length} replies</span></p>
+          <p>${esc(r.summary)}</p>
+          <h3>SKILLS</h3>${skills}
+          <h3>WHAT WORKED</h3>${list(r.strengths)}
+          <h3>IMPROVE NEXT TIME</h3>${list(r.improvements)}
+          <h3>BEST MOMENT</h3><p>${esc(r.bestMoment)}</p>
+          <h3>MISSED OPPORTUNITY</h3><p>${esc(r.missedOpportunity)}</p>
+          <h3>TRY SAYING</h3><p>"${esc(r.tryNextTime)}"</p>
+          ${behind}`;
+      } catch (err) {
+        el.reportBody.innerHTML = `<p class="error">${esc(err.message)}</p>${behind}`;
+      }
+    }
+
+    /**
+    * Realtime transport
+    */
+
+    function sendSystemMessage(s) {
+      const provider = getProvider();
+      if ( provider === "openai" && datachannel?.readyState === "open" ) {
+        datachannel.send(JSON.stringify({
+          type: "response.create",
+          response: {
+            input: [{ type: "message", role: "system", content: [{ type: "input_text", text: s }] }],
+            output_modalities: ["audio"]
+          }
+        }));
+      } else if ( provider === "gemini" && geminiSocket?.readyState === WebSocket.OPEN ) {
+        geminiSocket.send(JSON.stringify({ realtimeInput: { text: s } }));
+      }
+    }
+
+    function sendInitialMessage() {
+      sendSystemMessage(openingMessage());
+    }
+
+    function handleMessage(event) {
+      const message = JSON.parse(event.data);
+      const type = message.type;
+
+      if ( !type.endsWith("delta") ) {
+        console.info(`Server: ${message.type}`, message);
+      }
+
+      switch (type) {
+      case "input_audio_buffer.speech_started":
+        head.lookAtCamera(500);
+        break;
+
+      case "conversation.item.input_audio_transcription.delta":
+        state.pendingUser += message.delta || "";
+        break;
+
+      case "conversation.item.input_audio_transcription.completed":
+        state.pendingUser = "";
+        addLine("you", message.transcript);
+        break;
+
+      case "response.output_audio_transcript.delta":
+        state.pendingBuyer += message.delta || "";
+        break;
+
+      case "response.output_audio_transcript.done":
+        state.pendingBuyer = "";
+        addLine("buyer", message.transcript);
+        break;
+
+      case "response.function_call_arguments.done":
+        runAvatarFunction(message.name, message.arguments ? JSON.parse(message.arguments) : null);
+        break;
+
+      case "output_audio_buffer.started":
+        head.isSpeaking = true;
+        break;
+
+      case "output_audio_buffer.stopped":
+        head.isSpeaking = false;
+        if ( isClosing ) {
+          endSession(true);
+        }
+        break;
+      }
+    }
+
+    async function parseSocketJsonData(raw) {
+      if ( raw instanceof Blob ) {
+        raw = await raw.text();
+      } else if ( raw instanceof ArrayBuffer ) {
+        raw = new TextDecoder().decode(raw);
+      }
+      if ( typeof raw !== "string" ) {
+        throw new Error("Unsupported socket payload type.");
+      }
+      return JSON.parse(raw);
+    }
+
+    async function getMicStream() {
+      if ( micStream && micTrack?.readyState === "live" ) {
+        return micStream;
+      }
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if ( !micStream ) {
+        throw new Error("Failed to get mic stream");
+      }
+      [micTrack] = micStream.getAudioTracks();
+      return micStream;
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToBytes(base64) {
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    function downsampleFloat32(input, inputSampleRate, outputSampleRate) {
+      if ( outputSampleRate === inputSampleRate ) {
+        return input.slice();
+      }
+      if ( outputSampleRate > inputSampleRate ) {
+        throw new Error("Output sample rate must be <= input sample rate.");
+      }
+      const sampleRateRatio = inputSampleRate / outputSampleRate;
+      const result = new Float32Array(Math.round(input.length / sampleRateRatio));
+      let offsetBuffer = 0;
+      for (let offsetResult = 0; offsetResult < result.length; offsetResult++) {
+        const nextOffsetBuffer = Math.round((offsetResult + 1) * sampleRateRatio);
+        let accum = 0;
+        let count = 0;
+        for (let i = offsetBuffer; i < nextOffsetBuffer && i < input.length; i++) {
+          accum += input[i];
+          count++;
+        }
+        result[offsetResult] = count > 0 ? accum / count : 0;
+        offsetBuffer = nextOffsetBuffer;
+      }
+      return result;
+    }
+
+    function float32ToPcm16Bytes(input) {
+      const view = new DataView(new ArrayBuffer(input.length * 2));
+      for (let i = 0; i < input.length; i++) {
+        const sample = Math.max(-1, Math.min(1, input[i]));
+        view.setInt16(i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+      }
+      return new Uint8Array(view.buffer);
+    }
+
+    function pcm16BytesToFloat32(bytes) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const output = new Float32Array(bytes.byteLength / 2);
+      for (let i = 0; i < output.length; i++) {
+        output[i] = view.getInt16(i * 2, true) / 0x8000;
+      }
+      return output;
+    }
+
+    function ensureGeminiPlaybackGain() {
+      if ( geminiPlaybackGain ) return geminiPlaybackGain;
+      geminiPlaybackGain = head.audioCtx.createGain();
+      geminiPlaybackGain.connect(head.audioAnalyzerNode);
+      return geminiPlaybackGain;
+    }
+
+    function hasGeminiPlayback() {
+      return geminiPlaybackSources.size > 0 || geminiPlaybackCursor > head.audioCtx.currentTime + 0.01;
+    }
+
+    function stopGeminiPlayback() {
+      geminiPlaybackSources.forEach(source => {
+        try { source.stop(); } catch (_) {}
+      });
+      geminiPlaybackSources.clear();
+      geminiPlaybackCursor = head.audioCtx.currentTime;
+      head.isSpeaking = false;
+    }
+
+    function queueGeminiAudio(base64Data, mimeType="audio/pcm;rate=24000") {
+      const rateMatch = mimeType.match(/rate=(\d+)/i);
+      const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+      const samples = pcm16BytesToFloat32(base64ToBytes(base64Data));
+      const buffer = head.audioCtx.createBuffer(1, samples.length, sampleRate);
+      buffer.copyToChannel(samples, 0);
+
+      const source = head.audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ensureGeminiPlaybackGain());
+
+      const startAt = Math.max(head.audioCtx.currentTime + 0.02, geminiPlaybackCursor);
+      geminiPlaybackCursor = startAt + buffer.duration;
+      geminiPlaybackSources.add(source);
+      head.isSpeaking = true;
+
+      source.onended = () => {
+        geminiPlaybackSources.delete(source);
+        if ( geminiPlaybackSources.size === 0 && geminiPlaybackCursor <= head.audioCtx.currentTime + 0.05 ) {
+          geminiPlaybackCursor = head.audioCtx.currentTime;
+          head.isSpeaking = false;
+          if ( isClosing ) {
+            endSession(true);
+          }
+        }
+      };
+
+      source.start(startAt);
+    }
+
+    function stopGeminiMicStream() {
+      if ( geminiMicProcessor ) {
+        geminiMicProcessor.onaudioprocess = null;
+        try { geminiMicProcessor.disconnect(); } catch (_) {}
+        geminiMicProcessor = null;
+      }
+      if ( geminiMicSource ) {
+        try { geminiMicSource.disconnect(); } catch (_) {}
+        geminiMicSource = null;
+      }
+      if ( geminiMicSink ) {
+        try { geminiMicSink.disconnect(); } catch (_) {}
+        geminiMicSink = null;
+      }
+    }
+
+    function startGeminiMicStream(stream) {
+      stopGeminiMicStream();
+
+      geminiMicSource = head.audioCtx.createMediaStreamSource(stream);
+      // 2048 frames ≈ 43 ms per chunk at 48 kHz, so audio reaches Gemini sooner
+      geminiMicProcessor = head.audioCtx.createScriptProcessor(2048, 1, 1);
+      geminiMicSink = head.audioCtx.createGain();
+      geminiMicSink.gain.value = 0;
+
+      geminiMicProcessor.onaudioprocess = (event) => {
+        if ( geminiSocket?.readyState !== WebSocket.OPEN ) return;
+        const input = event.inputBuffer.getChannelData(0);
+        const pcmBytes = float32ToPcm16Bytes(downsampleFloat32(input, head.audioCtx.sampleRate, 16000));
+        geminiSocket.send(JSON.stringify({
+          realtimeInput: {
+            audio: { data: bytesToBase64(pcmBytes), mimeType: "audio/pcm;rate=16000" }
+          }
+        }));
+      };
+
+      geminiMicSource.connect(geminiMicProcessor);
+      geminiMicProcessor.connect(geminiMicSink);
+      geminiMicSink.connect(head.audioCtx.destination);
+    }
+
+    async function handleGeminiMessage(event) {
+      const message = await parseSocketJsonData(event.data);
+      console.info("Gemini:", message);
+
+      if ( message.setupComplete ) {
+        setInfo("");
+        sendInitialMessage();
+      }
+
+      if ( message.toolCall?.functionCalls?.length ) {
+        const functionResponses = message.toolCall.functionCalls.map(call => {
+          runAvatarFunction(call.name, call.args || {});
+          return { id: call.id, name: call.name, response: { success: true } };
+        });
+        geminiSocket?.send(JSON.stringify({ toolResponse: { functionResponses } }));
+      }
+
+      const serverContent = message.serverContent;
+      if ( !serverContent ) return;
+
+      // Gemini streams transcripts in chunks; a user turn ends when the buyer starts answering.
+      // Gemini native audio leaks control tokens like "<ctrl46>" into transcripts.
+      const clean = t => (t || "").replace(/<ctrl\d+>/gi, "");
+      const userChunk = clean(serverContent.inputTranscription?.text);
+      const buyerChunk = clean(serverContent.outputTranscription?.text);
+      if ( userChunk ) {
+        head.lookAtCamera(500);
+        state.pendingUser += userChunk;
+      }
+      if ( buyerChunk.trim() ) {
+        if ( state.pendingUser.trim() ) { addLine("you", state.pendingUser); state.pendingUser = ""; }
+      }
+      if ( buyerChunk ) {
+        state.pendingBuyer += buyerChunk;
+      }
+
+      if ( serverContent.interrupted ) {
+        stopGeminiPlayback();
+        head.lookAtCamera(500);
+        if ( state.pendingBuyer ) { addLine("buyer", state.pendingBuyer); state.pendingBuyer = ""; }
+      }
+
+      (serverContent.modelTurn?.parts || []).forEach(part => {
+        if ( part.inlineData?.data ) {
+          queueGeminiAudio(part.inlineData.data, part.inlineData.mimeType);
+        }
+      });
+
+      if ( serverContent.turnComplete ) {
+        if ( state.pendingBuyer ) { addLine("buyer", state.pendingBuyer); state.pendingBuyer = ""; }
+        if ( isClosing && !hasGeminiPlayback() ) {
+          endSession(true);
+        }
+      }
+    }
+
+    async function startOpenAISession(stream) {
+      connection = new RTCPeerConnection();
+
+      connection.ontrack = (e) => {
+        if (e.track.kind !== "audio") return;
+        const remote = e.streams[0];
+        // Old Chrome bug: Web Audio ignores remote tracks unless an <audio> element touches them.
+        audioMuted = new Audio();
+        audioMuted.muted = true;
+        audioMuted.srcObject = remote;
+        head.audioCtx.createMediaStreamSource(remote).connect(head.audioAnalyzerNode);
+      };
+
+      connection.addTrack(micTrack, stream);
+
+      datachannel = connection.createDataChannel("oai");
+      datachannel.addEventListener("open", sendInitialMessage);
+      datachannel.addEventListener("message", handleMessage);
+      await connection.setLocalDescription();
+
+      const fd = new FormData();
+      fd.set("sdp", connection.localDescription.sdp);
+      fd.set("session", JSON.stringify({
+        type: "realtime",
+        model: realtimeModels.openai,
+        instructions: buyerInstructions(state.scenario),
+        audio: {
+          input: { transcription: { model: "gpt-4o-mini-transcribe", language: "en" } },
+          output: { voice: avatars[currentGender].voice.openai }
+        },
+        tools: functions
+      }));
+
+      const response = await fetch(`https://api.openai.com/v1/realtime/calls?model=${encodeURIComponent(realtimeModels.openai)}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${getCurrentApiKey()}` },
+        body: fd
+      });
+      if (!response.ok) {
+        throw new Error(`OpenAI realtime connection failed: ${await response.text()}`);
+      }
+
+      await connection.setRemoteDescription({ type: "answer", sdp: await response.text() });
+
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => {
+          connection?.removeEventListener("connectionstatechange", waitConnected);
+          reject(new Error(`Connection timeout. Current state: ${connection?.connectionState}`));
+        }, 10_000);
+        const waitConnected = () => {
+          if (connection.connectionState === "connected") {
+            clearTimeout(timeout);
+            connection.removeEventListener("connectionstatechange", waitConnected);
+            resolve();
+          }
+        };
+        connection.addEventListener("connectionstatechange", waitConnected);
+      });
+    }
+
+    async function startGeminiSession(stream) {
+      stopGeminiPlayback();
+
+      const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(getCurrentApiKey())}`;
+      geminiSocket = new WebSocket(url);
+
+      await new Promise((resolve, reject) => {
+        geminiSocket.addEventListener("open", () => resolve(), { once: true });
+        geminiSocket.addEventListener("error", () => reject(new Error("Gemini socket connection failed.")), { once: true });
+      });
+
+      geminiSocket.addEventListener("message", handleGeminiMessage);
+      geminiSocket.addEventListener("close", (event) => {
+        if ( state.callActive && !isClosing ) {
+          console.warn("Gemini socket closed:", event.code, event.reason);
+          endSession(true);
+        }
+      });
+
+      geminiSocket.send(JSON.stringify({
+        setup: {
+          model: `models/${realtimeModels.gemini}`,
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            // Role-play replies don't need reasoning; skipping it cuts reply latency.
+            thinkingConfig: { thinkingBudget: 0 },
+            speechConfig: {
+              languageCode: "en-US",
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: avatars[currentGender].voice.gemini } }
+            }
+          },
+          systemInstruction: { parts: [{ text: buyerInstructions(state.scenario) }] },
+          // Without this, accented English is sometimes auto-detected as Hindi.
+          inputAudioTranscription: { languageCodes: ["en-US"] },
+          // Detect the end of the user's speech sooner so the buyer answers faster.
+          realtimeInputConfig: {
+            automaticActivityDetection: {
+              startOfSpeechSensitivity: "START_SENSITIVITY_HIGH",
+              endOfSpeechSensitivity: "END_SENSITIVITY_HIGH",
+              prefixPaddingMs: 100,
+              silenceDurationMs: 500
+            }
+          },
+          outputAudioTranscription: {},
+          tools: [{ functionDeclarations: geminiFunctions }]
+        }
+      }));
+
+      startGeminiMicStream(stream);
+    }
+
+    /**
+    * Call lifecycle
+    */
+
+    async function startCall() {
+      el.startCall.disabled = true;
+      showError("scenarioError", null);
+      try {
+        validateApiKey(getProvider(), getCurrentApiKey());
+        await resumeAudio();
+        const stream = await getMicStream();
+        setInfo("Connecting...");
+
+        state.transcript = [];
+        state.pendingUser = state.pendingBuyer = "";
+        isClosing = false;
+        renderHud(null);
+        renderTranscript();
+        el.callTitle.textContent = `On the call with ${state.scenario.buyer.name}`;
+        el.callGoal.textContent = state.scenario.objective;
+        el.buyerSaysLabel.textContent = `${state.scenario.buyer.name.split(" ")[0]} says`;
+        el.buyerText.textContent = "...";
+        el.timer.textContent = fmtTime(CALL_SECONDS);
+
+        if ( getProvider() === "gemini" ) {
+          await startGeminiSession(stream);
+        } else {
+          await startOpenAISession(stream);
+        }
+
+        state.callActive = true;
+        showScreen("call");
+        startTimer();
+        startTurnIndicator();
+        setInfo("");
+      } catch (err) {
+        console.error("Error starting call:", err);
+        setInfo("");
+        showError("scenarioError", err);
+        await endSession(true);
+      } finally {
+        el.startCall.disabled = false;
+      }
+    }
+
+    /**
+    * End the call. Unless silent, the buyer first gets to say a closing line.
+    */
+    async function endSession(silent=false) {
+      const provider = getProvider();
+
+      if ( !silent && !isClosing && (
+        (provider === "openai" && datachannel?.readyState === "open") ||
+        (provider === "gemini" && geminiSocket?.readyState === WebSocket.OPEN)
+      ) ) {
+        isClosing = true;
+        stopTimer();
+        el.endCall.disabled = true;
+        setInfo("Wrapping up the call...");
+        sendSystemMessage(closingMessage);
+        // ponytail: fallback in case the provider never signals the end of the goodbye
+        closingTimeout = setTimeout(() => { if ( isClosing ) endSession(true); }, 12000);
+        return;
+      }
+
+      clearTimeout(closingTimeout);
+      stopTimer();
+      stopTurnIndicator();
+
+      if (datachannel) {
+        try { datachannel.removeEventListener("open", sendInitialMessage); } catch (_) {}
+        try { datachannel.removeEventListener("message", handleMessage); } catch (_) {}
+        try { datachannel.close(); } catch (_) {}
+        datachannel = null;
+      }
+
+      stopGeminiMicStream();
+      stopGeminiPlayback();
+      if (geminiSocket) {
+        try { geminiSocket.removeEventListener("message", handleGeminiMessage); } catch (_) {}
+        try { geminiSocket.close(); } catch (_) {}
+        geminiSocket = null;
+      }
+
+      if (connection) {
+        try {
+          connection.getSenders()?.forEach(sender => {
+            try { connection.removeTrack(sender); } catch (_) {}
+          });
+        } catch (_) {}
+        try { connection.close(); } catch (_) {}
+        connection.ontrack = null;
+        connection = null;
+      }
+
+      if ( micTrack ) {
+        try { micTrack.stop(); } catch (_) {}
+        micTrack = null;
+      }
+      if ( micStream ) {
+        micStream.getTracks().forEach(track => {
+          try { track.stop(); } catch (_) {}
+        });
+        micStream = null;
+      }
+
+      if ( audioMuted ) {
+        try { audioMuted.srcObject = null; } catch (_) {}
+        audioMuted = null;
+      }
+
+      isClosing = false;
+      el.endCall.disabled = false;
+      setInfo("");
+      head.setMood("neutral");
+
+      if ( state.callActive ) {
+        state.callActive = false;
+        flushPending();
+        await showReport();
+      }
+    }
+
+    /**
+    * Scenario generation
+    */
+
+    async function generateScenario() {
+      showError("setupError", null);
+      el.generate.disabled = true;
+      el.generate.textContent = "Generating scenario...";
+      try {
+        validateApiKey(getProvider(), getCurrentApiKey());
+        const gender = Math.random() < 0.5 ? "female" : "male";
+        const difficulty = el.difficulty.value;
+        const s = await generateJSON(SCENARIO_SYSTEM, scenarioRequest(gender, difficulty), 1);
+        if ( !s?.buyer?.name || !s?.product?.name ) throw new Error("The AI returned an incomplete scenario. Please try again.");
+        s.buyer.gender = gender;
+        s.difficulty = difficulty;
+        state.scenario = s;
+        state.transcript = [];
+        renderScenario();
+        showScreen("scenario");
+        await loadAvatar(gender);
+      } catch (err) {
+        console.error(err);
+        showError("setupError", err);
+      } finally {
+        el.generate.textContent = state.scenario ? "Generate a new scenario" : "Generate a sales scenario";
+        syncGenerateButton();
+      }
+    }
+
+    // WEB PAGE LOADED
+    document.addEventListener('DOMContentLoaded', async function(e) {
+
+      document.querySelectorAll('[id]').forEach( x => el[x.id] = x );
+
+      initHead();
+      await initHeadAudio();
+
+      showScreen("setup");
+      syncGenerateButton();
+      el.apiKey.addEventListener("input", syncGenerateButton);
+      el.provider.addEventListener("change", () => {
+        el.apiKey.placeholder = getProvider() === "gemini" ? "Paste your Gemini API key" : "Paste your OpenAI API key (sk-...)";
+      });
+
+      el.generate.addEventListener("click", generateScenario);
+      el.startCall.addEventListener("click", startCall);
+      el.endCall.addEventListener("click", () => endSession());
+      el.retry.addEventListener("click", () => {
+        renderScenario();
+        showScreen("scenario");
+      });
+
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") {
+          head.start();
+          headaudio.start();
+        } else if ( !state.callActive ) {
+          headaudio.stop();
+          head.stop();
+        }
+      });
+
+      await loadAvatar("female");
+    });
+
+  </script>
+</head>
+
+<body>
+  <div id="head">
+    <div id="avatar"></div>
+    <div id="info"></div>
+  </div>
+
+  <div id="panel">
+    <section id="setup">
+      <h1>Sales Practice Arena</h1>
+      <p class="muted">Get comfortable selling. Pitch to a lifelike AI buyer on a 10-minute call, get every reply rated live, and finish with a coaching report.</p>
+      <ol class="steps">
+        <li>Choose your AI provider and paste your API key.</li>
+        <li>Pick a difficulty and generate a scenario. Start on Easy and work up to Hard.</li>
+        <li>Start the call and talk the buyer into it, out loud.</li>
+      </ol>
+      <label class="field">AI provider
+        <select id="provider">
+          <option value="gemini">Google Gemini</option>
+          <option value="openai">OpenAI</option>
+        </select>
+      </label>
+      <label class="field">API key
+        <input id="apiKey" type="text" autocomplete="off" spellcheck="false" placeholder="Paste your Gemini API key"/>
+      </label>
+      <label class="field">Difficulty
+        <select id="difficulty">
+          <option value="easy">Easy: friendly buyer, few objections (start here)</option>
+          <option value="medium">Medium: cautious buyer, real objections</option>
+          <option value="hard">Hard: skeptical, busy buyer, tough objections</option>
+        </select>
+      </label>
+      <button id="generate">Generate a sales scenario</button>
+      <div id="setupError" class="error"></div>
+      <p class="note">Your key stays in this browser tab and is sent only to the provider you choose. Refreshing the page clears everything.</p>
+    </section>
+
+    <section id="scenarioCard" hidden>
+      <div id="scenarioBody"></div>
+      <button id="startCall">Start the call (10 min)</button>
+      <div id="scenarioError" class="error"></div>
+    </section>
+
+    <section id="callCard" hidden>
+      <h2 id="callTitle"></h2>
+      <p class="note">Goal: <span id="callGoal"></span></p>
+      <div id="turn" class="turn">
+        <div class="mic">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/>
+          </svg>
+        </div>
+        <div>
+          <b id="turnLabel">Connecting...</b>
+          <div id="liveText"></div>
+        </div>
+      </div>
+      <div id="buyerSays" class="says">
+        <small id="buyerSaysLabel">Buyer says</small>
+        <p id="buyerText">...</p>
+      </div>
+      <div class="hud">
+        <div class="stat"><small>Time left</small><b id="timer">10:00</b></div>
+        <div class="stat"><small>Buyer mood</small><b id="mood">-</b></div>
+        <div class="stat">
+          <small>Buyer interest <span id="interest">-</span></small>
+          <div class="meter"><div id="interestBar"></div></div>
+        </div>
+        <div class="stat"><small>Last reply / average</small><b id="lastRating">-</b> <span class="muted">/ <span id="avgRating">-</span></span></div>
+      </div>
+      <p id="lastFeedback"></p>
+      <button id="endCall" class="danger">End call and get my report</button>
+      <div id="liveTranscript" class="transcript"></div>
+    </section>
+
+    <section id="reportCard" hidden>
+      <h1>Call report</h1>
+      <div id="reportBody"></div>
+      <button id="retry" class="secondary">Practise this scenario again</button>
+    </section>
+  </div>
+</body>
+
+</html>

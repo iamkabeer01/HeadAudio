@@ -1,4 +1,119 @@
-# HeadAudio
+# Sales Practice Arena
+
+Practise sales calls out loud with a lifelike 3D AI buyer, right in your browser.
+
+**[▶ Open the app](https://iamkabeer01.github.io/HeadAudio/)**
+
+Sales Practice Arena helps people get experience and confidence in selling.
+Each session gives you a freshly generated sales scenario: a product, a
+situation, and a buyer with their own personality, budget, hidden
+motivations, and objections. You then have a 10-minute voice call to win
+them over. The buyer talks back in real time through an animated avatar
+with lip-sync, moods, and gestures. Each of your replies is rated as you go,
+and the call ends with a coaching report.
+
+## How it works
+
+1. **Connect.** Pick **Google Gemini** or **OpenAI** from the dropdown and
+   paste your API key.
+2. **Pick a difficulty and generate a sales scenario.**
+   - **Easy** (start here): a friendly buyer with a clear need, budget, and
+     two mild objections.
+   - **Medium**: a cautious buyer with competing priorities and three real
+     objections.
+   - **Hard**: a busy, skeptical buyer, often happy with an existing vendor,
+     with four tough objections and little patience.
+
+   The AI writes a new scenario each time you click: industry, call type
+   (cold call, renewal, negotiation, ...), product, and buyer persona, all
+   matched to the level you chose. You see your role, your goal for
+   the call, what you are selling, and what you know about the buyer. The
+   buyer's pain points, objections, and real motivation stay hidden until
+   you uncover them.
+3. **Start the call.** Allow microphone access and talk. The buyer answers
+   the phone first, then reacts to you in character. They warm up when you
+   listen and tie value to their needs, and cool down when you ramble or
+   push.
+4. **Watch the live panel.** While you talk you see:
+   - the countdown timer (10 minutes),
+   - the buyer's current mood and interest level,
+   - a 1–10 rating and one-line coaching tip for each reply, plus your average,
+   - the live transcript.
+5. **Get your report.** When time runs out or you end the call, the buyer
+   gives a final answer and you get a report: an overall score out of 100,
+   the outcome, skill ratings (rapport, discovery, value pitch, objection
+   handling, closing), strengths, improvements, your best moment, a missed
+   opportunity, a line to try next time, the buyer's hidden motivation, and
+   the full rated transcript.
+
+Click **Generate a new scenario** to get a different buyer, or
+**Practise this scenario again** to retry the same one.
+
+## Privacy and storage
+
+- There is no backend. Your browser talks directly to the provider you
+  choose (Google or OpenAI) using your own API key.
+- Everything (key, scenario, transcript, report) is kept only in the page's
+  memory. **Refreshing the page clears it all.** Nothing is saved to disk,
+  cookies, or local storage.
+- You pay your provider for API usage. Realtime voice models cost more than
+  text models, so keep an eye on usage.
+
+## Models used
+
+| Purpose | Gemini | OpenAI |
+| --- | --- | --- |
+| Live voice call with the buyer | `gemini-2.5-flash-native-audio-preview-12-2025` | `gpt-realtime-mini` |
+| Scenario, live ratings, report | `gemini-2.5-flash` (falls back to `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`, then `gemini-flash-latest` when one is overloaded or retired) | `gpt-4.1-mini` |
+
+To change them, edit `realtimeModels` and `textModels` near the top of
+the script in [index.html](index.html). The call length is `CALL_SECONDS`.
+
+## Requirements
+
+- A recent desktop Chrome, Edge, Firefox, or Safari (mobile works too).
+- A microphone. Headphones help stop the buyer from hearing itself.
+- A Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
+  or an OpenAI API key from the
+  [OpenAI dashboard](https://platform.openai.com/api-keys).
+
+## Run locally
+
+The page uses ES modules and an audio worklet, so it has to be served over
+HTTP. It won't work if you open the file directly.
+
+```bash
+git clone https://github.com/iamkabeer01/HeadAudio.git
+cd HeadAudio
+python -m http.server 8000
+# open http://localhost:8000
+```
+
+## Deploy
+
+The site is a static GitHub Pages site. Push to `main` and Pages serves
+`index.html` at the repository's Pages URL. There is no build step.
+
+## Project layout
+
+| Path | What it is |
+| --- | --- |
+| [index.html](index.html) | The Sales Practice Arena app: UI, prompts, scenario generation, realtime call, scoring, and report |
+| [avatars/](avatars/) | 3D buyer avatars (`julia.glb`, `david.glb`), chosen to match the buyer's gender |
+| [dist/](dist/) | Prebuilt HeadAudio lip-sync worklet and model |
+| [modules/](modules/) | HeadAudio source |
+| [tester.html](tester.html) | HeadAudio lip-sync test bench |
+
+## Credits
+
+The avatar is powered by [TalkingHead](https://github.com/met4citizen/TalkingHead)
+and the audio-driven lip-sync library **HeadAudio** by
+[Mika Suominen](https://github.com/met4citizen/HeadAudio), both MIT licensed.
+The original HeadAudio library documentation follows.
+
+---
+
+## HeadAudio library
 
 ### Introduction
 
@@ -40,15 +155,6 @@ However, since all audio processing occurs fully in-browser
 and in real time, it will never be perfect and may not be
 suitable for all use cases. Some precision will always need
 to be sacrificed to stay within the real-time processing budget.
-
----
-
-### Demo / Test App
-
-App | Description
---- | ---
-<span style="display: block; min-width:400px">[<img src="images/openai.jpg" width="400"/>](https://met4citizen.github.io/HeadAudio/openai.html)</span> | A demo web app using HeadAudio, [TalkingHead](https://github.com/met4citizen/TalkingHead), and [OpenAI Realtime API](https://platform.openai.com/docs/guides/realtime) (WebRTC). It supports speech-to-speech, moods, hand gestures, and facial expressions through function calling. \[[Run](https://met4citizen.github.io/HeadAudio/openai.html)] \[[Code](https://github.com/met4citizen/HeadAudio/blob/main/openai.html)]<br/><br/>Note: The app uses OpenAI's [gpt-realtime-mini](https://platform.openai.com/docs/models/gpt-realtime-mini) model and requires an OpenAI API key. The “mini” model is a cost-effective version of GPT Realtime, but still relatively expensive for extended use.
-[<img src="images/tester.jpg" width="400"/>](https://met4citizen.github.io/HeadAudio/tester.html) | A test app for HeadAudio that lets you experiment with audio-stream processing and various parameters using [HeadTTS](https://met4citizen.github.io/HeadTTS) (in-browser neural text-to-speech engine), your own audio file(s), or microphone input. \[[Run](https://met4citizen.github.io/HeadAudio/tester.html)] \[[Code](https://github.com/met4citizen/HeadAudio/blob/main/tester.html)]
 
 ---
 
